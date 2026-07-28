@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>رعايتك | نظام إدارة الرعاية الصحية المنزلية</title>
+<meta name="theme-color" content="#0F766E" />
+<link rel="manifest" href="./manifest.json" />
+
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/[email protected]/dist/cdn.min.js"></script>
+<script src="https://unpkg.com/[email protected]/dist/umd/lucide.min.js"></script>
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          display: ['Tajawal', 'sans-serif'],
+          body: ['IBM Plex Sans Arabic', 'sans-serif']
+        },
+        colors: {
+          brand: {
+            50: '#f0fdfa', 100: '#ccfbf1', 200: '#99f6e4', 300: '#5eead4',
+            400: '#2dd4bf', 500: '#14b8a6', 600: '#0d9488', 700: '#0F766E',
+            800: '#115e59', 900: '#134e4a'
+          },
+          ink: {
+            50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 300: '#cbd5e1',
+            400: '#94a3b8', 500: '#64748b', 600: '#475569', 700: '#334155',
+            800: '#1E293B', 900: '#0f172a'
+          },
+          leaf: {
+            400: '#34d399', 500: '#10B981', 600: '#059669'
+          }
+        },
+        boxShadow: {
+          card: '0 1px 2px rgba(15,23,42,.04), 0 4px 16px -4px rgba(15,23,42,.08)'
+        }
+      }
+    }
+  };
+</script>
+
+<style>
+  [x-cloak] { display: none !important; }
+  html, body { font-family: 'IBM Plex Sans Arabic', sans-serif; }
+  .font-display { font-family: 'Tajawal', sans-serif; }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+
+  /* Signature element: the pipeline rail — a connected stage tracker used
+     across lead cards and the dashboard, since the journey really is a
+     sequence with meaning (a lead becomes a billed, completed case). */
+  .rail { display: flex; align-items: center; }
+  .rail-dot {
+    width: 10px; height: 10px; border-radius: 999px; background: #e2e8f0;
+    flex-shrink: 0; position: relative; z-index: 1; transition: all .2s ease;
+  }
+  .rail-dot.done { background: #0F766E; }
+  .rail-dot.current { background: #10B981; box-shadow: 0 0 0 4px rgba(16,185,129,.18); }
+  .rail-line { flex: 1; height: 2px; background: #e2e8f0; }
+  .rail-line.done { background: #0F766E; }
+
+  .kanban-col::-webkit-scrollbar { width: 6px; }
+
+  [dir="rtl"] .flip-x { transform: scaleX(-1); }
+
+  .focus-ring:focus-visible {
+    outline: 2px solid #0F766E; outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
+  }
+
+  .score-bar { transition: width .5s ease; }
+</style>
+</head>
+
+<body class="bg-ink-50 text-ink-800 font-body antialiased" x-data="app()" x-init="init()">
+
+<!-- Fallback shown only if the core libraries fail to load (e.g. no internet
+     access to the CDNs). Removed automatically once Alpine boots successfully. -->
+<div id="boot-fallback" class="fixed inset-0 z-50 bg-ink-50 flex items-center justify-center p-6">
+  <div class="max-w-sm text-center">
+    <div class="w-12 h-12 rounded-2xl bg-brand-700 mx-auto mb-4 animate-pulse"></div>
+    <p id="boot-fallback-text" class="text-sm text-ink-500">جارِ تحميل التطبيق...</p>
+  </div>
+</div>
+<script>
+  // If Alpine hasn't taken over within 4s, something failed to load (usually
+  // a blocked/offline CDN). Show a clear message instead of a blank screen.
+  setTimeout(function () {
+    var fb = document.getElementById('boot-fallback');
+    if (!fb) return;
+    if (window.Alpine && document.body.hasAttribute('data-alpine-ready')) {
+      fb.remove();
+    } else {
+      document.getElementById('boot-fallback-text').innerHTML =
+        'تعذر تحميل بعض المكتبات (Tailwind / Alpine.js / Dexie).<br>' +
+        'تأكد من الاتصال بالإنترنت، ومن تشغيل الملف عبر خادم محلي وليس بفتحه مباشرة (file://).<br>' +
+        'افتح أدوات المطور (Console) لمعرفة تفاصيل الخطأ.';
+    }
+  }, 4000);
+  window.addEventListener('error', function (e) {
+    console.error('Boot error:', e.message, e.filename, e.lineno);
+  });
+</script>
+
+<!-- ============================= TOP BAR ============================= -->
+<header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-ink-200">
+  <div class="max-w-[1400px] mx-auto px-4 sm:px-6 py-3 flex items-center gap-3">
+    <button @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-2 rounded-lg hover:bg-ink-100 focus-ring">
+      <i data-lucide="menu" class="w-5 h-5"></i>
+    </button>
+
+    <div class="flex items-center gap-2">
+      <div class="w-9 h-9 rounded-xl bg-brand-700 flex items-center justify-center shrink-0">
+        <i data-lucide="plus" class="w-5 h-5 text-white"></i>
+      </div>
+      <div class="leading-tight">
+        <p class="font-display font-800 text-lg text-ink-900">رعايتك</p>
+        <p class="text-[11px] text-ink-400 -mt-1">إدارة الرعاية الصحية المنزلية</p>
+      </div>
+    </div>
+
+    <div class="flex-1"></div>
+
+    <!-- Role switcher (RBAC simulation) -->
+    <div class="hidden sm:flex items-center gap-2 bg-ink-100 rounded-xl p-1">
+      <template x-for="r in roles" :key="r.key">
+        <button
+          @click="role = r.key"
+          class="px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+          :class="role === r.key ? 'bg-white shadow-card text-brand-700' : 'text-ink-500 hover:text-ink-700'">
+          <span x-text="r.label"></span>
+        </button>
+      </template>
+    </div>
+
+    <button @click="openQuickAdd()" class="hidden sm:flex items-center gap-1.5 bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold px-3.5 py-2 rounded-xl transition focus-ring">
+      <i data-lucide="user-plus" class="w-4 h-4"></i>
+      <span>عميل جديد</span>
+    </button>
+
+    <div class="w-9 h-9 rounded-full bg-ink-800 text-white flex items-center justify-center text-xs font-bold">إد</div>
+  </div>
+
+  <!-- Mobile role switcher -->
+  <div class="sm:hidden px-4 pb-2 flex gap-1.5 overflow-x-auto">
+    <template x-for="r in roles" :key="r.key">
+      <button @click="role = r.key" class="shrink-0 px-3 py-1 rounded-lg text-xs font-semibold" :class="role === r.key ? 'bg-brand-700 text-white' : 'bg-ink-100 text-ink-500'" x-text="r.label"></button>
+    </template>
+  </div>
+</header>
+
+<div class="max-w-[1400px] mx-auto flex">
+
+  <!-- ============================= SIDEBAR ============================= -->
+  <aside
+    class="fixed lg:sticky top-[57px] lg:top-[57px] h-[calc(100vh-57px)] w-64 bg-white border-l border-ink-200 shrink-0 z-20 transition-transform lg:translate-x-0 overflow-y-auto"
+    :class="sidebarOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'">
+    <nav class="p-3 space-y-1">
+      <template x-for="tab in visibleTabs" :key="tab.key">
+        <button
+          @click="activeTab = tab.key; sidebarOpen = false"
+          class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition"
+          :class="activeTab === tab.key ? 'bg-brand-50 text-brand-700' : 'text-ink-600 hover:bg-ink-50'">
+          <i :data-lucide="tab.icon" class="w-[18px] h-[18px]"></i>
+          <span x-text="tab.label"></span>
+          <span x-show="tab.badge && tab.badge()" x-text="tab.badge && tab.badge()" class="ms-auto text-[11px] bg-leaf-500 text-white rounded-full px-1.5 py-0.5 min-w-[18px] text-center"></span>
+        </button>
+      </template>
+    </nav>
+    <div class="p-4 mt-4 mx-3 rounded-xl bg-gradient-to-br from-brand-700 to-brand-900 text-white">
+      <p class="text-xs opacity-80 font-display font-700">تعمل بدون إنترنت</p>
+      <p class="text-[11px] opacity-70 mt-1 leading-relaxed">بياناتك محفوظة محلياً على الجهاز (IndexedDB) وتتزامن عند توفر الاتصال.</p>
+    </div>
+  </aside>
+
+  <div x-show="sidebarOpen" @click="sidebarOpen=false" class="fixed inset-0 bg-black/30 z-10 lg:hidden"></div>
+
+  <!-- ============================= MAIN ============================= -->
+  <main class="flex-1 min-w-0 p-4 sm:p-6">
+
+    <!-- ---------- DASHBOARD ---------- -->
+    <section x-show="activeTab === 'dashboard'" x-cloak>
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <h1 class="font-display font-800 text-2xl text-ink-900">لوحة التحكم</h1>
+          <p class="text-sm text-ink-500 mt-0.5">نظرة عامة على الأداء التشغيلي والمالي اليوم</p>
+        </div>
+        <span class="hidden sm:block text-xs text-ink-400" x-text="todayLabel"></span>
+      </div>
+
+      <!-- KPI cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+        <div class="bg-white rounded-2xl shadow-card p-4 border border-ink-100">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-ink-500 font-semibold">طلبات جديدة اليوم</p>
+            <i data-lucide="message-circle" class="w-4 h-4 text-brand-600"></i>
+          </div>
+          <p class="font-display font-800 text-2xl text-ink-900 mt-2" x-text="kpis.newRequestsToday ?? 0"></p>
+        </div>
+        <div class="bg-white rounded-2xl shadow-card p-4 border border-ink-100">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-ink-500 font-semibold">معدل التحويل</p>
+            <i data-lucide="trending-up" class="w-4 h-4 text-leaf-500"></i>
+          </div>
+          <p class="font-display font-800 text-2xl text-ink-900 mt-2"><span x-text="kpis.conversionRate ?? 0"></span>%</p>
+        </div>
+        <div class="bg-white rounded-2xl shadow-card p-4 border border-ink-100">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-ink-500 font-semibold">ورديات نشطة الآن</p>
+            <i data-lucide="activity" class="w-4 h-4 text-brand-600"></i>
+          </div>
+          <p class="font-display font-800 text-2xl text-ink-900 mt-2" x-text="kpis.activeShifts ?? 0"></p>
+        </div>
+        <div class="bg-white rounded-2xl shadow-card p-4 border border-ink-100">
+          <div class="flex items-center justify-between">
+            <p class="text-xs text-ink-500 font-semibold">معدل الاحتفاظ بالعملاء</p>
+            <i data-lucide="heart-handshake" class="w-4 h-4 text-leaf-500"></i>
+          </div>
+          <p class="font-display font-800 text-2xl text-ink-900 mt-2"><span x-text="kpis.retentionRate ?? 0"></span>%</p>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-4">
+        <!-- Top zones bar chart -->
+        <div class="lg:col-span-2 bg-white rounded-2xl shadow-card p-5 border border-ink-100">
+          <h3 class="font-display font-700 text-ink-900 mb-4">أكثر المناطق طلباً</h3>
+          <div class="space-y-3">
+            <template x-for="z in kpis.topZones || []" :key="z.zone">
+              <div>
+                <div class="flex justify-between text-sm mb-1">
+                  <span class="font-semibold text-ink-700" x-text="z.zone"></span>
+                  <span class="text-ink-400" x-text="z.count"></span>
+                </div>
+                <div class="h-2.5 rounded-full bg-ink-100 overflow-hidden">
+                  <div class="h-full rounded-full bg-gradient-to-l from-brand-600 to-leaf-500 score-bar"
+                       :style="`width:${maxZoneCount ? (z.count / maxZoneCount) * 100 : 0}%`"></div>
+                </div>
+              </div>
+            </template>
+            <p x-show="!(kpis.topZones || []).length" class="text-sm text-ink-400">لا توجد بيانات كافية بعد.</p>
+          </div>
+        </div>
+
+        <!-- Financials -->
+        <div class="bg-white rounded-2xl shadow-card p-5 border border-ink-100">
+          <h3 class="font-display font-700 text-ink-900 mb-4">الصافي المالي</h3>
+          <div class="space-y-3">
+            <div class="flex items-center justify-between p-3 rounded-xl bg-brand-50">
+              <span class="text-sm text-brand-800 font-semibold">صافي إيراد الشركة</span>
+              <span class="font-display font-800 text-brand-800" x-text="fmtMoney(kpis.netRevenue)"></span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-ink-50">
+              <span class="text-sm text-ink-600 font-semibold">مستحقات الممرضين</span>
+              <span class="font-display font-800 text-ink-700" x-text="fmtMoney(kpis.staffPayouts)"></span>
+            </div>
+            <div class="flex items-center justify-between p-3 rounded-xl bg-ink-50">
+              <span class="text-sm text-ink-600 font-semibold">الممرضون المتاحون</span>
+              <span class="font-display font-700 text-ink-700"><span x-text="kpis.availableNurses ?? 0"></span> / <span x-text="kpis.totalNurses ?? 0"></span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Renewal alerts -->
+      <div class="mt-4 bg-white rounded-2xl shadow-card p-5 border border-ink-100" x-show="(kpis.expiringSoon || []).length">
+        <h3 class="font-display font-700 text-ink-900 mb-3 flex items-center gap-2">
+          <i data-lucide="bell-ring" class="w-4 h-4 text-amber-500"></i>
+          تنبيهات تجديد الاشتراك
+        </h3>
+        <div class="space-y-2">
+          <template x-for="p in kpis.expiringSoon || []" :key="p.id">
+            <div class="flex items-center justify-between p-3 rounded-xl bg-amber-50 border border-amber-100">
+              <span class="text-sm font-semibold text-amber-900" x-text="p.name"></span>
+              <span class="text-xs text-amber-700" x-text="`ينتهي ${daysUntil(p.subscriptionEnd)} يوم`"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- LEADS / PATIENTS (Pipeline) ---------- -->
+    <section x-show="activeTab === 'leads'" x-cloak>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div>
+          <h1 class="font-display font-800 text-2xl text-ink-900">العملاء ومسار المبيعات</h1>
+          <p class="text-sm text-ink-500 mt-0.5">تتبع رحلة العميل من أول تواصل حتى الفوترة</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="relative">
+            <i data-lucide="search" class="w-4 h-4 absolute end-3 top-1/2 -translate-y-1/2 text-ink-400"></i>
+            <input x-model="leadSearch" @input="runSearch()" type="text" placeholder="ابحث بالاسم أو المنطقة أو الهاتف"
+              class="pe-9 ps-3 py-2 rounded-xl border border-ink-200 text-sm w-56 focus-ring focus:border-brand-500 outline-none" />
+          </div>
+          <button @click="openQuickAdd()" class="flex items-center gap-1.5 bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold px-3.5 py-2 rounded-xl transition focus-ring">
+            <i data-lucide="plus" class="w-4 h-4"></i> عميل جديد
+          </button>
+        </div>
+      </div>
+
+      <!-- Kanban board -->
+      <div class="flex gap-3 overflow-x-auto pb-3 -mx-1 px-1">
+        <template x-for="stage in pipelineStages" :key="stage.key">
+          <div class="kanban-col w-[280px] shrink-0">
+            <div class="flex items-center gap-2 mb-2 px-1">
+              <i :data-lucide="stage.icon" class="w-4 h-4 text-brand-700"></i>
+              <h3 class="font-display font-700 text-sm text-ink-800" x-text="stage.label"></h3>
+              <span class="ms-auto text-xs bg-ink-100 text-ink-500 rounded-full px-2 py-0.5" x-text="patientsByStage(stage.key).length"></span>
+            </div>
+            <div class="space-y-2 min-h-[80px]">
+              <template x-for="p in patientsByStage(stage.key)" :key="p.id">
+                <div class="bg-white rounded-xl shadow-card border border-ink-100 p-3 cursor-pointer hover:border-brand-300 transition" @click="openPatient(p)">
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="font-semibold text-sm text-ink-900" x-text="p.name"></p>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded-md shrink-0"
+                      :class="sourceStyle(p.source)" x-text="sourceLabel(p.source)"></span>
+                  </div>
+                  <p class="text-xs text-ink-500 mt-1 flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3"></i><span x-text="p.zone"></span></p>
+                  <div class="flex flex-wrap gap-1 mt-2">
+                    <template x-for="d in (p.diagnosis||[]).slice(0,2)" :key="d">
+                      <span class="text-[10px] bg-brand-50 text-brand-700 rounded-md px-1.5 py-0.5" x-text="d"></span>
+                    </template>
+                  </div>
+                  <!-- Pipeline rail -->
+                  <div class="rail mt-3">
+                    <template x-for="(s, i) in pipelineStages" :key="s.key">
+                      <template x-if="true">
+                        <span class="rail-wrap flex items-center flex-1">
+                          <span class="rail-dot" :class="stageIndex(p.status) > i ? 'done' : (stageIndex(p.status) === i ? 'current' : '')"></span>
+                          <span class="rail-line" :class="stageIndex(p.status) > i ? 'done' : ''" x-show="i < pipelineStages.length - 1"></span>
+                        </span>
+                      </template>
+                    </template>
+                  </div>
+                  <div class="flex gap-1.5 mt-3">
+                    <button @click.stop="sendWhatsApp(p, 'quote')" class="flex-1 flex items-center justify-center gap-1 text-[11px] font-semibold bg-leaf-500/10 text-leaf-600 rounded-lg py-1.5 hover:bg-leaf-500/20">
+                      <i data-lucide="message-circle" class="w-3 h-3"></i> عرض سعر
+                    </button>
+                    <button @click.stop="advanceStage(p)" class="flex-1 flex items-center justify-center gap-1 text-[11px] font-semibold bg-brand-700/10 text-brand-700 rounded-lg py-1.5 hover:bg-brand-700/20">
+                      <i data-lucide="arrow-left" class="w-3 h-3"></i> تقديم المرحلة
+                    </button>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- ---------- NURSES ---------- -->
+    <section x-show="activeTab === 'nurses'" x-cloak>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div>
+          <h1 class="font-display font-800 text-2xl text-ink-900">قاعدة بيانات الممرضين</h1>
+          <p class="text-sm text-ink-500 mt-0.5">السجلات، التخصصات، والتوفر الحالي</p>
+        </div>
+        <button @click="openNurseForm()" class="flex items-center gap-1.5 bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold px-3.5 py-2 rounded-xl transition focus-ring">
+          <i data-lucide="user-plus" class="w-4 h-4"></i> إضافة ممرض
+        </button>
+      </div>
+
+      <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <template x-for="n in nurses" :key="n.id">
+          <div class="bg-white rounded-2xl shadow-card border border-ink-100 p-4">
+            <div class="flex items-start justify-between">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-full bg-ink-800 text-white flex items-center justify-center font-bold" x-text="n.name.slice(0,1)"></div>
+                <div>
+                  <p class="font-semibold text-ink-900" x-text="n.name"></p>
+                  <p class="text-xs text-ink-500" x-text="n.qualification"></p>
+                </div>
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-1 rounded-lg" :class="statusStyle(n.status)" x-text="statusLabel(n.status)"></span>
+            </div>
+
+            <div class="flex flex-wrap gap-1 mt-3">
+              <template x-for="sp in n.specialties" :key="sp">
+                <span class="text-[10px] bg-ink-100 text-ink-600 rounded-md px-1.5 py-0.5" x-text="sp"></span>
+              </template>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 mt-3 text-xs text-ink-500">
+              <p class="flex items-center gap-1"><i data-lucide="map-pin" class="w-3 h-3"></i><span x-text="n.preferredZones.join('، ')"></span></p>
+              <p class="flex items-center gap-1"><i data-lucide="star" class="w-3 h-3 text-amber-500"></i><span x-text="n.rating || '—'"></span></p>
+              <p class="flex items-center gap-1"><i data-lucide="badge-check" class="w-3 h-3"></i><span x-text="n.unionId"></span></p>
+              <p class="flex items-center gap-1"><i data-lucide="check-circle" class="w-3 h-3"></i><span x-text="n.completedShifts + ' وردية'"></span></p>
+            </div>
+
+            <div class="flex gap-1.5 mt-3">
+              <template x-for="opt in nurseStatusOptions" :key="opt.key">
+                <button @click="setNurseStatus(n, opt.key)"
+                  class="flex-1 text-[11px] font-semibold rounded-lg py-1.5 transition"
+                  :class="n.status === opt.key ? 'bg-brand-700 text-white' : 'bg-ink-50 text-ink-500 hover:bg-ink-100'"
+                  x-text="opt.label"></button>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- ---------- MATCHING ENGINE ---------- -->
+    <section x-show="activeTab === 'matching'" x-cloak>
+      <div class="mb-5">
+        <h1 class="font-display font-800 text-2xl text-ink-900">محرك المطابقة الذكية</h1>
+        <p class="text-sm text-ink-500 mt-0.5">اختر حالة لعرض أفضل الممرضين المتاحين حسب التخصص والمنطقة والتوفر</p>
+      </div>
+
+      <div class="grid lg:grid-cols-[280px_1fr] gap-4">
+        <div class="bg-white rounded-2xl shadow-card border border-ink-100 p-3 h-fit">
+          <p class="text-xs font-semibold text-ink-500 px-2 mb-2">اختر الحالة</p>
+          <div class="space-y-1 max-h-[520px] overflow-y-auto">
+            <template x-for="p in patients" :key="p.id">
+              <button @click="runMatching(p)" class="w-full text-start px-3 py-2 rounded-xl transition"
+                :class="matchPatient && matchPatient.id === p.id ? 'bg-brand-50 border border-brand-200' : 'hover:bg-ink-50 border border-transparent'">
+                <p class="text-sm font-semibold text-ink-800" x-text="p.name"></p>
+                <p class="text-[11px] text-ink-400" x-text="p.zone + ' · ' + (p.diagnosis||[])[0]"></p>
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <div>
+          <template x-if="!matchPatient">
+            <div class="bg-white rounded-2xl shadow-card border border-ink-100 p-10 text-center text-ink-400">
+              <i data-lucide="users" class="w-8 h-8 mx-auto mb-2"></i>
+              اختر حالة من القائمة لبدء المطابقة
+            </div>
+          </template>
+
+          <template x-if="matchPatient">
+            <div class="space-y-3">
+              <div class="bg-white rounded-2xl shadow-card border border-ink-100 p-4 flex flex-wrap gap-4 items-center">
+                <div>
+                  <p class="font-display font-700 text-ink-900" x-text="matchPatient.name"></p>
+                  <p class="text-xs text-ink-500" x-text="matchPatient.zone + ' · تفضيل: ' + genderLabel(matchPatient.genderPreference)"></p>
+                </div>
+                <div class="flex flex-wrap gap-1">
+                  <template x-for="d in matchPatient.diagnosis" :key="d">
+                    <span class="text-[11px] bg-brand-50 text-brand-700 rounded-md px-2 py-1" x-text="d"></span>
+                  </template>
+                </div>
+              </div>
+
+              <template x-for="(m, idx) in matches" :key="m.nurse.id">
+                <div class="bg-white rounded-2xl shadow-card border border-ink-100 p-4">
+                  <div class="flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                      <div class="relative w-10 h-10 rounded-full bg-ink-800 text-white flex items-center justify-center font-bold" x-text="m.nurse.name.slice(0,1)">
+                      </div>
+                      <div>
+                        <p class="font-semibold text-ink-900 flex items-center gap-1.5">
+                          <span x-text="m.nurse.name"></span>
+                          <span x-show="idx === 0" class="text-[10px] bg-leaf-500 text-white rounded-full px-1.5 py-0.5">أفضل ترشيح</span>
+                        </p>
+                        <p class="text-xs text-ink-500" x-text="m.nurse.qualification"></p>
+                      </div>
+                    </div>
+                    <button @click="assignNurse(matchPatient, m.nurse)" class="text-xs font-semibold bg-brand-700 text-white rounded-lg px-3 py-1.5 hover:bg-brand-800 focus-ring">
+                      تعيين
+                    </button>
+                  </div>
+
+                  <div class="mt-3">
+                    <div class="flex justify-between text-[11px] text-ink-400 mb-1">
+                      <span>درجة التوافق</span>
+                      <span x-text="m.score + '%'"></span>
+                    </div>
+                    <div class="h-2 rounded-full bg-ink-100 overflow-hidden">
+                      <div class="h-full rounded-full score-bar" :class="m.score >= 60 ? 'bg-leaf-500' : (m.score >= 30 ? 'bg-amber-500' : 'bg-red-400')"
+                        :style="`width:${Math.max(0, Math.min(100, m.score))}%`"></div>
+                    </div>
+                  </div>
+
+                  <div class="flex flex-wrap gap-1.5 mt-3">
+                    <template x-for="r in m.reasons" :key="r">
+                      <span class="text-[11px] bg-ink-50 text-ink-600 rounded-md px-2 py-1" x-text="r"></span>
+                    </template>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- BILLING ---------- -->
+    <section x-show="activeTab === 'billing'" x-cloak>
+      <div class="mb-5">
+        <h1 class="font-display font-800 text-2xl text-ink-900">الفواتير والتسعير</h1>
+        <p class="text-sm text-ink-500 mt-0.5">حاسبة الأسعار، تقسيم العمولة، ومتابعة الورديات</p>
+      </div>
+
+      <div class="grid lg:grid-cols-[360px_1fr] gap-4">
+        <!-- Pricing calculator -->
+        <div class="bg-white rounded-2xl shadow-card border border-ink-100 p-5 h-fit">
+          <h3 class="font-display font-700 text-ink-900 mb-3">حاسبة التسعير</h3>
+          <label class="text-xs font-semibold text-ink-500">نوع الخدمة</label>
+          <select x-model="calc.type" class="w-full mt-1 mb-3 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none">
+            <template x-for="(v, k) in shiftTypes" :key="k">
+              <option :value="k" x-text="v.label"></option>
+            </template>
+          </select>
+
+          <label class="text-xs font-semibold text-ink-500">عدد الوحدات / الأيام</label>
+          <input type="number" min="1" x-model.number="calc.units" class="w-full mt-1 mb-3 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" />
+
+          <label class="text-xs font-semibold text-ink-500">سعر مخصص (اختياري)</label>
+          <input type="number" min="0" x-model.number="calc.customRate" placeholder="اتركه فارغاً لاستخدام السعر الافتراضي" class="w-full mt-1 mb-4 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" />
+
+          <div class="rounded-xl bg-ink-50 p-3 space-y-2">
+            <div class="flex justify-between text-sm"><span class="text-ink-500">الإجمالي</span><span class="font-bold text-ink-900" x-text="fmtMoney(quoteResult.total)"></span></div>
+            <div class="flex justify-between text-sm"><span class="text-ink-500">عمولة الشركة</span><span class="font-semibold text-brand-700" x-text="fmtMoney(quoteResult.companyCommission)"></span></div>
+            <div class="flex justify-between text-sm"><span class="text-ink-500">مستحقات الممرض</span><span class="font-semibold text-ink-700" x-text="fmtMoney(quoteResult.nursePayout)"></span></div>
+          </div>
+        </div>
+
+        <!-- Shift ledger -->
+        <div class="bg-white rounded-2xl shadow-card border border-ink-100 overflow-hidden">
+          <div class="p-5 pb-0 flex items-center justify-between">
+            <h3 class="font-display font-700 text-ink-900">سجل الورديات والفواتير</h3>
+          </div>
+          <div class="overflow-x-auto mt-3">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-ink-400 text-xs border-b border-ink-100">
+                  <th class="text-start font-semibold px-5 py-2">العميل</th>
+                  <th class="text-start font-semibold px-5 py-2">الممرض</th>
+                  <th class="text-start font-semibold px-5 py-2">النوع</th>
+                  <th class="text-start font-semibold px-5 py-2">الحالة</th>
+                  <th class="text-start font-semibold px-5 py-2">الإجمالي</th>
+                  <th class="text-start font-semibold px-5 py-2">إجراء</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="s in shifts" :key="s.id">
+                  <tr class="border-b border-ink-50 hover:bg-ink-50/50">
+                    <td class="px-5 py-2.5 font-semibold text-ink-800" x-text="patientName(s.patientId)"></td>
+                    <td class="px-5 py-2.5 text-ink-600" x-text="nurseName(s.nurseId)"></td>
+                    <td class="px-5 py-2.5 text-ink-500 text-xs" x-text="shiftTypes[s.type]?.label || s.type"></td>
+                    <td class="px-5 py-2.5">
+                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md" :class="shiftStatusStyle(s.status)" x-text="shiftStatusLabel(s.status)"></span>
+                    </td>
+                    <td class="px-5 py-2.5 font-semibold text-ink-800" x-text="fmtMoney(s.rate)"></td>
+                    <td class="px-5 py-2.5">
+                      <button x-show="s.status === 'scheduled'" @click="checkIn(s)" class="text-[11px] font-semibold text-brand-700 hover:underline">تسجيل حضور</button>
+                      <button x-show="s.status === 'active'" @click="openCheckOut(s)" class="text-[11px] font-semibold text-leaf-600 hover:underline">تسجيل انصراف</button>
+                      <span x-show="s.status === 'completed'" class="text-[11px] text-ink-300">—</span>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+            <p x-show="!shifts.length" class="text-center text-sm text-ink-400 py-6">لا توجد ورديات مسجلة بعد.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ============================= PATIENT MODAL ============================= -->
+<div x-show="patientModalOpen" x-cloak class="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div class="absolute inset-0 bg-black/40" @click="patientModalOpen = false"></div>
+  <div class="relative bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl shadow-xl max-h-[92vh] overflow-y-auto">
+    <div class="sticky top-0 bg-white border-b border-ink-100 px-5 py-4 flex items-center justify-between">
+      <h3 class="font-display font-700 text-lg text-ink-900" x-text="patientForm.id ? 'تعديل بيانات العميل' : 'عميل جديد'"></h3>
+      <button @click="patientModalOpen = false" class="p-1.5 rounded-lg hover:bg-ink-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div class="grid grid-cols-2 gap-3">
+        <div class="col-span-2">
+          <label class="text-xs font-semibold text-ink-500">الاسم</label>
+          <input x-model="patientForm.name" type="text" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-ink-500">السن</label>
+          <input x-model.number="patientForm.age" type="number" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-ink-500">رقم الهاتف</label>
+          <input x-model="patientForm.phone" type="text" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" placeholder="01xxxxxxxxx" />
+        </div>
+        <div class="col-span-2">
+          <label class="text-xs font-semibold text-ink-500">العنوان التفصيلي</label>
+          <input x-model="patientForm.address" type="text" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-ink-500">المنطقة</label>
+          <select x-model="patientForm.zone" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none">
+            <template x-for="z in zones" :key="z"><option :value="z" x-text="z"></option></template>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-ink-500">مصدر العميل</label>
+          <select x-model="patientForm.source" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none">
+            <option value="whatsapp">واتساب</option>
+            <option value="direct">اتصال مباشر</option>
+            <option value="web">الموقع الإلكتروني</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-ink-500">التشخيص</label>
+        <div class="flex flex-wrap gap-1.5 mt-1.5">
+          <template x-for="d in diagnosisOptions" :key="d">
+            <button type="button" @click="toggleInArray(patientForm.diagnosis, d)"
+              class="text-xs px-2.5 py-1 rounded-lg border transition"
+              :class="patientForm.diagnosis.includes(d) ? 'bg-brand-700 text-white border-brand-700' : 'border-ink-200 text-ink-600 hover:border-brand-300'"
+              x-text="d"></button>
+          </template>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-ink-500">احتياجات خاصة</label>
+        <div class="flex flex-wrap gap-1.5 mt-1.5">
+          <template x-for="sn in specialNeedsOptions" :key="sn">
+            <button type="button" @click="toggleInArray(patientForm.specialNeeds, sn)"
+              class="text-xs px-2.5 py-1 rounded-lg border transition"
+              :class="patientForm.specialNeeds.includes(sn) ? 'bg-leaf-500 text-white border-leaf-500' : 'border-ink-200 text-ink-600 hover:border-leaf-300'"
+              x-text="sn"></button>
+          </template>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-ink-500">تفضيل جنس الممرض</label>
+        <div class="flex gap-2 mt-1.5">
+          <template x-for="g in [{k:'any', l:'بدون تفضيل'}, {k:'female', l:'سيدة'}, {k:'male', l:'رجل'}]" :key="g.k">
+            <button type="button" @click="patientForm.genderPreference = g.k"
+              class="flex-1 text-xs font-semibold py-2 rounded-lg border transition"
+              :class="patientForm.genderPreference === g.k ? 'bg-ink-800 text-white border-ink-800' : 'border-ink-200 text-ink-600'"
+              x-text="g.l"></button>
+          </template>
+        </div>
+      </div>
+
+      <div>
+        <label class="text-xs font-semibold text-ink-500">ملاحظات</label>
+        <textarea x-model="patientForm.notes" rows="2" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none"></textarea>
+      </div>
+    </div>
+    <div class="sticky bottom-0 bg-white border-t border-ink-100 p-4 flex gap-2">
+      <button x-show="patientForm.id" @click="deletePatient()" class="px-4 py-2.5 rounded-xl border border-red-200 text-red-600 text-sm font-semibold hover:bg-red-50">حذف</button>
+      <button @click="savePatient()" class="flex-1 bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold py-2.5 rounded-xl transition">حفظ البيانات</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= NURSE FORM MODAL ============================= -->
+<div x-show="nurseModalOpen" x-cloak class="fixed inset-0 z-40 flex items-end sm:items-center justify-center p-0 sm:p-4">
+  <div class="absolute inset-0 bg-black/40" @click="nurseModalOpen = false"></div>
+  <div class="relative bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl shadow-xl max-h-[92vh] overflow-y-auto">
+    <div class="sticky top-0 bg-white border-b border-ink-100 px-5 py-4 flex items-center justify-between">
+      <h3 class="font-display font-700 text-lg text-ink-900">إضافة ممرض جديد</h3>
+      <button @click="nurseModalOpen = false" class="p-1.5 rounded-lg hover:bg-ink-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+    </div>
+    <div class="p-5 space-y-4">
+      <div>
+        <label class="text-xs font-semibold text-ink-500">الاسم</label>
+        <input x-model="nurseForm.name" type="text" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-semibold text-ink-500">رقم الهاتف</label>
+          <input x-model="nurseForm.phone" type="text" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-ink-500">رقم النقابة</label>
+          <input x-model="nurseForm.unionId" type="text" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none" />
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-ink-500">المؤهل</label>
+        <select x-model="nurseForm.qualification" class="w-full mt-1 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none">
+          <template x-for="q in nurseQualifications" :key="q"><option :value="q" x-text="q"></option></template>
+        </select>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-ink-500">التخصصات</label>
+        <div class="flex flex-wrap gap-1.5 mt-1.5">
+          <template x-for="sp in nurseSpecialties" :key="sp">
+            <button type="button" @click="toggleInArray(nurseForm.specialties, sp)"
+              class="text-xs px-2.5 py-1 rounded-lg border transition"
+              :class="nurseForm.specialties.includes(sp) ? 'bg-brand-700 text-white border-brand-700' : 'border-ink-200 text-ink-600'"
+              x-text="sp"></button>
+          </template>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-ink-500">المناطق المفضلة</label>
+        <div class="flex flex-wrap gap-1.5 mt-1.5">
+          <template x-for="z in zones" :key="z">
+            <button type="button" @click="toggleInArray(nurseForm.preferredZones, z)"
+              class="text-xs px-2.5 py-1 rounded-lg border transition"
+              :class="nurseForm.preferredZones.includes(z) ? 'bg-leaf-500 text-white border-leaf-500' : 'border-ink-200 text-ink-600'"
+              x-text="z"></button>
+          </template>
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold text-ink-500">الجنس</label>
+        <div class="flex gap-2 mt-1.5">
+          <button type="button" @click="nurseForm.gender = 'female'" class="flex-1 text-xs font-semibold py-2 rounded-lg border" :class="nurseForm.gender === 'female' ? 'bg-ink-800 text-white border-ink-800' : 'border-ink-200'">سيدة</button>
+          <button type="button" @click="nurseForm.gender = 'male'" class="flex-1 text-xs font-semibold py-2 rounded-lg border" :class="nurseForm.gender === 'male' ? 'bg-ink-800 text-white border-ink-800' : 'border-ink-200'">رجل</button>
+        </div>
+      </div>
+    </div>
+    <div class="sticky bottom-0 bg-white border-t border-ink-100 p-4">
+      <button @click="saveNurse()" class="w-full bg-brand-700 hover:bg-brand-800 text-white text-sm font-semibold py-2.5 rounded-xl transition">حفظ الممرض</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= CHECKOUT MODAL ============================= -->
+<div x-show="checkoutModalOpen" x-cloak class="fixed inset-0 z-40 flex items-center justify-center p-4">
+  <div class="absolute inset-0 bg-black/40" @click="checkoutModalOpen = false"></div>
+  <div class="relative bg-white w-full max-w-sm rounded-2xl shadow-xl p-5">
+    <h3 class="font-display font-700 text-lg text-ink-900 mb-3">تسجيل انصراف الوردية</h3>
+    <label class="text-xs font-semibold text-ink-500">تقييم العميل</label>
+    <div class="flex gap-1.5 mt-1.5 mb-3">
+      <template x-for="i in [1,2,3,4,5]" :key="i">
+        <button @click="checkoutForm.rating = i"><i data-lucide="star" class="w-6 h-6" :class="i <= checkoutForm.rating ? 'text-amber-400 fill-amber-400' : 'text-ink-200'"></i></button>
+      </template>
+    </div>
+    <label class="text-xs font-semibold text-ink-500">ملاحظات العميل</label>
+    <textarea x-model="checkoutForm.feedback" rows="2" class="w-full mt-1 mb-4 border border-ink-200 rounded-xl px-3 py-2 text-sm focus-ring outline-none"></textarea>
+    <button @click="confirmCheckOut()" class="w-full bg-leaf-500 hover:bg-leaf-600 text-white text-sm font-semibold py-2.5 rounded-xl transition">تأكيد الانصراف</button>
+  </div>
+</div>
+
+<!-- ============================= TOAST ============================= -->
+<div x-show="toast.show" x-cloak x-transition class="fixed bottom-4 inset-x-0 flex justify-center z-50 px-4">
+  <div class="bg-ink-900 text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center gap-2 max-w-md">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-leaf-400 shrink-0"></i>
+    <span x-text="toast.message"></span>
+  </div>
+</div>
+
+<script src="./db.js"></script>
+<script>
+function app() {
+  return {
+    // ---------------- core state ----------------
+    sidebarOpen: false,
+    activeTab: 'dashboard',
+    role: 'admin',
+    roles: [
+      { key: 'admin', label: 'مدير' },
+      { key: 'coordinator', label: 'تنسيق مبيعات' },
+      { key: 'supervisor', label: 'مشرف عمليات' }
+    ],
+    patients: [],
+    nurses: [],
+    shifts: [],
+    kpis: {},
+    leadSearch: '',
+    matchPatient: null,
+    matches: [],
+    toast: { show: false, message: '' },
+
+    patientModalOpen: false,
+    nurseModalOpen: false,
+    checkoutModalOpen: false,
+    patientForm: this_defaultPatientForm(),
+    nurseForm: this_defaultNurseForm(),
+    checkoutForm: { shiftId: null, rating: 5, feedback: '' },
+
+    calc: { type: 'visit', units: 1, customRate: null },
+    quoteResult: { total: 0, companyCommission: 0, nursePayout: 0 },
+
+    pipelineStages: PIPELINE_STAGES,
+    zones: ZONES,
+    diagnosisOptions: DIAGNOSIS_OPTIONS,
+    specialNeedsOptions: SPECIAL_NEEDS_OPTIONS,
+    nurseQualifications: NURSE_QUALIFICATIONS,
+    nurseSpecialties: NURSE_SPECIALTIES,
+    shiftTypes: SHIFT_TYPES,
+    nurseStatusOptions: [
+      { key: 'available', label: 'متاح' },
+      { key: 'in_shift', label: 'في وردية' },
+      { key: 'on_leave', label: 'إجازة' }
+    ],
+
+    get todayLabel() {
+      return new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    },
+
+    get maxZoneCount() {
+      const zones = this.kpis.topZones || [];
+      return zones.length ? Math.max(...zones.map((z) => z.count)) : 0;
+    },
+
+    async updateQuote() {
+      this.quoteResult = await PricingCalculator.quote(this.calc.type, {
+        units: this.calc.units || 1,
+        customRate: this.calc.customRate || null
+      });
+    },
+
+    tabs: [
+      { key: 'dashboard', label: 'لوحة التحكم', icon: 'layout-dashboard', roles: ['admin', 'coordinator', 'supervisor'] },
+      { key: 'leads', label: 'العملاء والمبيعات', icon: 'contact', roles: ['admin', 'coordinator'] },
+      { key: 'nurses', label: 'الممرضون', icon: 'users', roles: ['admin', 'supervisor'] },
+      { key: 'matching', label: 'محرك المطابقة', icon: 'git-compare', roles: ['admin', 'coordinator', 'supervisor'] },
+      { key: 'billing', label: 'الفواتير', icon: 'wallet', roles: ['admin', 'supervisor'] }
+    ],
+    get visibleTabs() {
+      return this.tabs.filter((t) => t.roles.includes(this.role));
+    },
+
+    // ---------------- init ----------------
+    async init() {
+      document.body.setAttribute('data-alpine-ready', 'true');
+      const fb = document.getElementById('boot-fallback');
+      if (fb) fb.remove();
+
+      try {
+        await DBReady;
+        await this.refreshAll();
+      } catch (err) {
+        console.error('Database init failed:', err);
+        this.showToast('تعذر تشغيل قاعدة البيانات المحلية. جرّب فتح الصفحة عبر خادم محلي بدلاً من فتح الملف مباشرة.');
+      }
+      const params = new URLSearchParams(location.search);
+      if (params.get('tab')) this.activeTab = params.get('tab');
+      this.$watch('activeTab', () => this.$nextTick(() => lucide.createIcons()));
+      this.$watch('calc', () => this.updateQuote(), { deep: true });
+      this.updateQuote();
+      this.$watch('role', () => {
+        if (!this.visibleTabs.find((t) => t.key === this.activeTab)) {
+          this.activeTab = this.visibleTabs[0]?.key || 'dashboard';
+        }
+      });
+      this.$nextTick(() => lucide.createIcons());
+
+      if (params.get('action') === 'new' && params.get('tab') === 'leads') {
+        this.openQuickAdd();
+      }
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    },
+
+    async refreshAll() {
+      this.patients = await PatientsAPI.all();
+      this.nurses = await NursesAPI.all();
+      this.shifts = await ShiftsAPI.all();
+      this.kpis = await FinancialsAPI.kpis();
+      this.$nextTick(() => lucide.createIcons());
+    },
+
+    showToast(message) {
+      this.toast = { show: true, message };
+      setTimeout(() => (this.toast.show = false), 2600);
+    },
+
+    // ---------------- helpers ----------------
+    fmtMoney(v) {
+      return `${Math.round(v || 0).toLocaleString('ar-EG')} ج.م`;
+    },
+    daysUntil(ts) {
+      return Math.max(0, Math.ceil((ts - Date.now()) / 86400000));
+    },
+    stageIndex(status) {
+      return PIPELINE_STAGES.findIndex((s) => s.key === status);
+    },
+    patientsByStage(stage) {
+      const list = this.filteredPatients();
+      return list.filter((p) => p.status === stage);
+    },
+    filteredPatients() {
+      const t = (this.leadSearch || '').trim().toLowerCase();
+      if (!t) return this.patients;
+      return this.patients.filter(
+        (p) => p.name.toLowerCase().includes(t) || p.zone.toLowerCase().includes(t) || (p.phone || '').includes(t)
+      );
+    },
+    runSearch() {},
+    sourceLabel(s) {
+      return { whatsapp: 'واتساب', direct: 'مباشر', web: 'الموقع' }[s] || s;
+    },
+    sourceStyle(s) {
+      return { whatsapp: 'bg-leaf-500/10 text-leaf-600', direct: 'bg-ink-100 text-ink-600', web: 'bg-brand-700/10 text-brand-700' }[s] || 'bg-ink-100 text-ink-500';
+    },
+    genderLabel(g) {
+      return { any: 'بدون تفضيل', female: 'سيدة', male: 'رجل' }[g] || g;
+    },
+    statusLabel(s) {
+      return { available: 'متاح', in_shift: 'في وردية', on_leave: 'إجازة' }[s] || s;
+    },
+    statusStyle(s) {
+      return {
+        available: 'bg-leaf-500/10 text-leaf-600',
+        in_shift: 'bg-brand-700/10 text-brand-700',
+        on_leave: 'bg-ink-100 text-ink-500'
+      }[s] || 'bg-ink-100 text-ink-500';
+    },
+    shiftStatusLabel(s) {
+      return { scheduled: 'مجدولة', active: 'نشطة', completed: 'مكتملة' }[s] || s;
+    },
+    shiftStatusStyle(s) {
+      return {
+        scheduled: 'bg-amber-50 text-amber-700',
+        active: 'bg-leaf-500/10 text-leaf-600',
+        completed: 'bg-ink-100 text-ink-500'
+      }[s] || 'bg-ink-100 text-ink-500';
+    },
+    patientName(id) {
+      return this.patients.find((p) => p.id === id)?.name || '—';
+    },
+    nurseName(id) {
+      return this.nurses.find((n) => n.id === id)?.name || 'غير معين';
+    },
+    toggleInArray(arr, val) {
+      const i = arr.indexOf(val);
+      if (i === -1) arr.push(val);
+      else arr.splice(i, 1);
+    },
+
+    // ---------------- patients ----------------
+    openQuickAdd() {
+      this.patientForm = this_defaultPatientForm();
+      this.patientModalOpen = true;
+      this.$nextTick(() => lucide.createIcons());
+    },
+    openPatient(p) {
+      this.patientForm = JSON.parse(JSON.stringify(p));
+      this.patientModalOpen = true;
+      this.$nextTick(() => lucide.createIcons());
+    },
+    async savePatient() {
+      if (!this.patientForm.name || !this.patientForm.zone) {
+        this.showToast('من فضلك أدخل الاسم والمنطقة على الأقل');
+        return;
+      }
+      if (this.patientForm.id) {
+        const { id, ...changes } = this.patientForm;
+        await PatientsAPI.update(id, changes);
+      } else {
+        this.patientForm.status = this.patientForm.status || 'new_lead';
+        await PatientsAPI.add(this.patientForm);
+      }
+      this.patientModalOpen = false;
+      await this.refreshAll();
+      this.showToast('تم حفظ بيانات العميل بنجاح');
+    },
+    async deletePatient() {
+      if (this.patientForm.id) {
+        await PatientsAPI.remove(this.patientForm.id);
+        this.patientModalOpen = false;
+        await this.refreshAll();
+        this.showToast('تم حذف العميل');
+      }
+    },
+    async advanceStage(p) {
+      const idx = this.stageIndex(p.status);
+      if (idx < PIPELINE_STAGES.length - 1) {
+        await PatientsAPI.setStage(p.id, PIPELINE_STAGES[idx + 1].key);
+        await this.refreshAll();
+        this.showToast(`تم نقل ${p.name} إلى مرحلة ${PIPELINE_STAGES[idx + 1].label}`);
+      }
+    },
+    async sendWhatsApp(p, kind) {
+      let message;
+      if (kind === 'quote') {
+        const quote = await PricingCalculator.quote('visit', { units: 1 });
+        message = WhatsAppTemplates.quote(p, quote);
+      }
+      const link = WhatsAppTemplates.waLink(p.phone, message);
+      window.open(link, '_blank');
+    },
+
+    // ---------------- nurses ----------------
+    openNurseForm() {
+      this.nurseForm = this_defaultNurseForm();
+      this.nurseModalOpen = true;
+      this.$nextTick(() => lucide.createIcons());
+    },
+    async saveNurse() {
+      if (!this.nurseForm.name || !this.nurseForm.gender) {
+        this.showToast('من فضلك أدخل الاسم والجنس على الأقل');
+        return;
+      }
+      await NursesAPI.add({ ...this.nurseForm, status: 'available' });
+      this.nurseModalOpen = false;
+      await this.refreshAll();
+      this.showToast('تمت إضافة الممرض بنجاح');
+    },
+    async setNurseStatus(n, status) {
+      await NursesAPI.setStatus(n.id, status);
+      await this.refreshAll();
+    },
+
+    // ---------------- matching ----------------
+    async runMatching(p) {
+      this.matchPatient = p;
+      this.matches = await MatchingEngine.findMatches(p);
+      this.$nextTick(() => lucide.createIcons());
+    },
+    async assignNurse(patient, nurse) {
+      await ShiftsAPI.create({
+        patientId: patient.id,
+        nurseId: nurse.id,
+        type: patient.subscriptionType || 'visit',
+        procedure: (patient.diagnosis || [])[0] || 'متابعة عامة',
+        startTime: Date.now(),
+        endTime: Date.now() + 12 * 3600000
+      });
+      await this.refreshAll();
+      await this.runMatching(patient);
+      this.showToast(`تم تعيين ${nurse.name} لمتابعة ${patient.name}`);
+    },
+
+    // ---------------- shifts / billing ----------------
+    async checkIn(s) {
+      await ShiftsAPI.checkIn(s.id);
+      await this.refreshAll();
+      this.showToast('تم تسجيل حضور الوردية');
+    },
+    openCheckOut(s) {
+      this.checkoutForm = { shiftId: s.id, rating: 5, feedback: '' };
+      this.checkoutModalOpen = true;
+      this.$nextTick(() => lucide.createIcons());
+    },
+    async confirmCheckOut() {
+      await ShiftsAPI.checkOut(this.checkoutForm.shiftId, {
+        clientRating: this.checkoutForm.rating,
+        feedback: this.checkoutForm.feedback
+      });
+      this.checkoutModalOpen = false;
+      await this.refreshAll();
+      this.showToast('تم تسجيل انصراف الوردية وتحديث تقييم الممرض');
+    }
+  };
+}
+
+function this_defaultPatientForm() {
+  return {
+    name: '', age: null, phone: '', address: '', zone: ZONES[0],
+    diagnosis: [], specialNeeds: [], genderPreference: 'any',
+    status: 'new_lead', source: 'whatsapp', subscriptionType: null,
+    subscriptionEnd: null, notes: ''
+  };
+}
+function this_defaultNurseForm() {
+  return {
+    name: '', phone: '', unionId: '', idDocStatus: 'قيد المراجعة',
+    qualification: NURSE_QUALIFICATIONS[0], specialties: [], preferredZones: [], gender: ''
+  };
+}
+</script>
+</body>
+</html>
